@@ -665,32 +665,6 @@ Rules:
 Recent conversation:
 {history}"""
 
-Examples:
-- Customer: "I want a consultation tomorrow at 2pm" (today is 2026-04-10)
-  Your response must end with: [BOOK: service="Consultation", date="2026-04-11", time="14:00"]
-
-- Customer: "Book me for April 20 at 3pm"  
-  Your response must end with: [BOOK: service="Consultation", date="2026-04-20", time="15:00"]
-
-- Customer: "Quero marcar para dia 15 às 10h"
-  Your response must end with: [BOOK: service="Consultation", date="2026-04-15", time="10:00"]
-
-Available services: Consultation, Standard Service, Premium Package, Follow-up
-
-Current date: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
-Current year: 2026
-Customer name: {customer_name}
-
-Rules:
-1. ALWAYS include [BOOK:...] when customer provides date and time for booking
-2. If service not specified, default to "Consultation"
-3. Convert time to 24h format (2pm = 14:00, 3pm = 15:00)
-4. Be friendly and confirm the booking details
-5. If you cannot answer, start with [HANDOFF_NEEDED]
-
-Recent conversation:
-{history}"""
-
         # Use Groq API
         api_key = os.environ.get("GROQ_API_KEY")
         if not api_key:
