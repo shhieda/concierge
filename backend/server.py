@@ -659,6 +659,77 @@ async def get_available_slots(date: str, user: dict = Depends(get_current_user))
     
     return {"date": date, "slots": slots}
 
+# ============== REMINDERS ENDPOINT ==============
+
+@api_router.get("/reminders/pending")
+async def get_pending_reminders(user: dict = Depends(get_current_user)):
+    """Get appointments that need reminders sent"""
+    now = datetime.now(timezone.utc)
+    
+    # 24h reminder window (appointments in 23-25 hours)
+    reminder_24h_start = now + timedelta(hours=23)
+    reminder_24h_end = now + timedelta(hours=25)
+    
+    # 1h reminder window (appointments in 55-65 minutes)
+    reminder_1h_start = now + timedelta(minutes=55)
+    reminder_1h_end = now + timedelta(minutes=65)
+    
+    pending_24h = await db.appointments.find({
+        "scheduled_at": {"$gte": reminder_24h_start.isoformat(), "$lte": reminder_24h_end.isoformat()},
+        "status": "confirmed",
+        "reminder_24h_sent": False
+    }, {"_id": 0}).to_list(100)
+    
+    pending_1h = await db.appointments.find({
+        "scheduled_at": {"$gte": reminder_1h_start.isoformat(), "$lte": reminder_1h_end.isoformat()},
+        "status": "confirmed",
+        "reminder_1h_sent": False
+    }, {"_id": 0}).to_list(100)
+    
+    return {
+        "pending_24h_reminders": pending_24h,
+        "pending_1h_reminders": pending_1h
+    }
+
+@api_router.post("/reminders/send/{apt_id}")
+async def send_reminder(apt_id: str, reminder_type: str, user: dict = Depends(get_current_user)):
+    """Mark reminder as sent (mock - in production would send via WhatsApp/Instagram)"""
+    apt = await db.appointments.find_one({"id": apt_id})
+    if not apt:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    if reminder_type == "24h":
+        await db.appointments.update_one({"id": apt_id}, {"$set": {"reminder_24h_sent": True}})
+    elif reminder_type == "1h":
+        await db.appointments.update_one({"id": apt_id}, {"$set": {"reminder_1h_sent": True}})
+    else:
+        raise HTTPException(status_code=400, detail="Invalid reminder type")
+    
+    # In production, this would send a message via the appropriate channel
+    logger.info(f"Reminder ({reminder_type}) sent for appointment {apt_id} to {apt['customer_phone']}")
+    
+    return {"message": f"{reminder_type} reminder marked as sent", "appointment_id": apt_id}
+
+# ============== AI TEST ENDPOINT ==============
+
+@api_router.post("/ai/test")
+async def test_ai_connection(user: dict = Depends(get_current_user)):
+    """Test the AI connection with a simple query"""
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id="ai-test-" + str(uuid.uuid4()),
+            system_message="You are a helpful assistant. Respond briefly."
+        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        
+        user_msg = UserMessage(text="Say 'AI connection successful!' and nothing else.")
+        response = await chat.send_message(user_msg)
+        
+        return {"success": True, "response": response}
+    except Exception as e:
+        logger.error(f"AI test error: {e}")
+        return {"success": False, "error": str(e)}
+
 # ============== STARTUP ==============
 
 @app.on_event("startup")

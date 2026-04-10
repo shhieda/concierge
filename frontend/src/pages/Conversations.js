@@ -9,12 +9,20 @@ import {
   CheckCircle,
   Phone,
   User,
-  Clock
+  Clock,
+  Zap,
+  Bot,
+  Loader2
 } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { ScrollArea } from '../components/ui/scroll-area';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Textarea } from '../components/ui/textarea';
+import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -218,6 +226,15 @@ const Conversations = () => {
   const [messages, setMessages] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showSimulator, setShowSimulator] = useState(false);
+  const [simulatorData, setSimulatorData] = useState({
+    phone: '+1555000' + Math.floor(Math.random() * 1000),
+    name: 'Test Customer',
+    message: '',
+    channel: 'whatsapp'
+  });
+  const [simulatorLoading, setSimulatorLoading] = useState(false);
+  const [simulatorResponse, setSimulatorResponse] = useState(null);
 
   useEffect(() => {
     fetchConversations();
@@ -279,8 +296,44 @@ const Conversations = () => {
       );
       setSelectedConv(prev => ({ ...prev, needs_handoff: needsHandoff }));
       fetchConversations();
+      toast.success(needsHandoff ? 'Marked for handoff' : 'Handoff resolved');
     } catch (error) {
       console.error('Error toggling handoff:', error);
+      toast.error('Failed to update handoff status');
+    }
+  };
+
+  const simulateWebhook = async () => {
+    if (!simulatorData.message.trim()) {
+      toast.error('Please enter a message');
+      return;
+    }
+    
+    setSimulatorLoading(true);
+    setSimulatorResponse(null);
+    
+    try {
+      const endpoint = simulatorData.channel === 'whatsapp' 
+        ? '/api/webhook/whatsapp' 
+        : '/api/webhook/instagram';
+      
+      const { data } = await axios.post(
+        `${API_URL}${endpoint}`,
+        simulatorData,
+        { withCredentials: true }
+      );
+      
+      setSimulatorResponse(data);
+      toast.success('Message processed successfully');
+      
+      // Refresh conversations
+      fetchConversations();
+      
+    } catch (error) {
+      console.error('Webhook simulation error:', error);
+      toast.error('Failed to simulate webhook');
+    } finally {
+      setSimulatorLoading(false);
     }
   };
 
@@ -304,6 +357,14 @@ const Conversations = () => {
           <h1 className="text-2xl font-medium tracking-tight text-zinc-50 font-['Outfit']">Conversations</h1>
           <p className="text-sm text-zinc-500 mt-1">Manage customer conversations across channels</p>
         </div>
+        <Button
+          onClick={() => setShowSimulator(true)}
+          className="bg-violet-600 hover:bg-violet-500"
+          data-testid="simulate-webhook-button"
+        >
+          <Zap className="w-4 h-4 mr-2" />
+          Test AI Response
+        </Button>
       </div>
 
       <div className="flex h-[calc(100%-5rem)] border border-zinc-800 rounded-xl overflow-hidden">
@@ -347,6 +408,97 @@ const Conversations = () => {
           onToggleHandoff={toggleHandoff}
         />
       </div>
+
+      {/* Webhook Simulator Dialog */}
+      <Dialog open={showSimulator} onOpenChange={setShowSimulator}>
+        <DialogContent className="bg-[#18181B] border-zinc-800 text-zinc-100 max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-medium text-zinc-100 font-['Outfit'] flex items-center gap-2">
+              <Bot className="w-5 h-5 text-violet-400" />
+              Test AI Response
+            </DialogTitle>
+          </DialogHeader>
+          
+          <p className="text-sm text-zinc-500">
+            Simulate an incoming message to test how the AI responds based on your knowledge base.
+          </p>
+          
+          <div className="space-y-4 mt-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-zinc-300 text-sm">Customer Name</Label>
+                <Input
+                  value={simulatorData.name}
+                  onChange={(e) => setSimulatorData({...simulatorData, name: e.target.value})}
+                  className="bg-zinc-900 border-zinc-800 text-zinc-100"
+                  data-testid="simulator-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-zinc-300 text-sm">Channel</Label>
+                <Select
+                  value={simulatorData.channel}
+                  onValueChange={(value) => setSimulatorData({...simulatorData, channel: value})}
+                >
+                  <SelectTrigger className="bg-zinc-900 border-zinc-800 text-zinc-100" data-testid="simulator-channel">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-800">
+                    <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                    <SelectItem value="instagram">Instagram</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label className="text-zinc-300 text-sm">Customer Message</Label>
+              <Textarea
+                value={simulatorData.message}
+                onChange={(e) => setSimulatorData({...simulatorData, message: e.target.value})}
+                placeholder="E.g., What are your business hours?"
+                className="bg-zinc-900 border-zinc-800 text-zinc-100 resize-none"
+                rows={3}
+                data-testid="simulator-message"
+              />
+            </div>
+            
+            <Button
+              onClick={simulateWebhook}
+              disabled={simulatorLoading}
+              className="w-full bg-violet-600 hover:bg-violet-500"
+              data-testid="simulator-send-button"
+            >
+              {simulatorLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Send Test Message
+                </>
+              )}
+            </Button>
+            
+            {simulatorResponse && (
+              <div className="mt-4 p-4 bg-zinc-900 rounded-lg border border-zinc-800 animate-fadeIn">
+                <div className="flex items-center gap-2 mb-2">
+                  <Bot className="w-4 h-4 text-violet-400" />
+                  <span className="text-sm font-medium text-violet-400">AI Response</span>
+                  {simulatorResponse.needs_handoff && (
+                    <span className="text-xs badge-warning px-2 py-0.5 rounded-full ml-auto">
+                      Flagged for Handoff
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-zinc-300 whitespace-pre-wrap">{simulatorResponse.response}</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

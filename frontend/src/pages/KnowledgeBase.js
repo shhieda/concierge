@@ -9,7 +9,9 @@ import {
   Search,
   Tag,
   Save,
-  X
+  X,
+  Download,
+  Upload
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -19,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { ScrollArea } from '../components/ui/scroll-area';
+import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -217,16 +220,19 @@ const KnowledgeBase = () => {
           formData,
           { withCredentials: true }
         );
+        toast.success('FAQ entry updated');
       } else {
         await axios.post(
           `${API_URL}/api/knowledge-base`,
           formData,
           { withCredentials: true }
         );
+        toast.success('FAQ entry created');
       }
       fetchKnowledgeBase();
     } catch (error) {
       console.error('Error saving knowledge base item:', error);
+      toast.error('Failed to save FAQ entry');
     }
   };
 
@@ -236,9 +242,62 @@ const KnowledgeBase = () => {
     try {
       await axios.delete(`${API_URL}/api/knowledge-base/${itemId}`, { withCredentials: true });
       fetchKnowledgeBase();
+      toast.success('FAQ entry deleted');
     } catch (error) {
       console.error('Error deleting knowledge base item:', error);
+      toast.error('Failed to delete FAQ entry');
     }
+  };
+
+  const handleExport = () => {
+    const dataStr = JSON.stringify(items, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'knowledge-base-export.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Knowledge base exported');
+  };
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    try {
+      const text = await file.text();
+      const importedItems = JSON.parse(text);
+      
+      if (!Array.isArray(importedItems)) {
+        toast.error('Invalid file format');
+        return;
+      }
+      
+      let imported = 0;
+      for (const item of importedItems) {
+        if (item.question && item.answer) {
+          await axios.post(
+            `${API_URL}/api/knowledge-base`,
+            {
+              question: item.question,
+              answer: item.answer,
+              category: item.category || 'general'
+            },
+            { withCredentials: true }
+          );
+          imported++;
+        }
+      }
+      
+      fetchKnowledgeBase();
+      toast.success(`Imported ${imported} FAQ entries`);
+    } catch (error) {
+      console.error('Import error:', error);
+      toast.error('Failed to import file');
+    }
+    
+    e.target.value = '';
   };
 
   const handleEdit = (item) => {
@@ -276,14 +335,41 @@ const KnowledgeBase = () => {
           <h1 className="text-2xl font-medium tracking-tight text-zinc-50 font-['Outfit']">Knowledge Base</h1>
           <p className="text-sm text-zinc-500 mt-1">FAQ entries the AI uses to answer customer questions</p>
         </div>
-        <Button
-          onClick={handleAdd}
-          className="bg-violet-600 hover:bg-violet-500"
-          data-testid="add-kb-button"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Entry
-        </Button>
+        <div className="flex items-center gap-2">
+          <input
+            type="file"
+            accept=".json"
+            onChange={handleImport}
+            className="hidden"
+            id="import-file"
+          />
+          <Button
+            variant="outline"
+            onClick={() => document.getElementById('import-file').click()}
+            className="border-zinc-700 text-zinc-400 hover:text-zinc-100"
+            data-testid="import-kb-button"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            Import
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            className="border-zinc-700 text-zinc-400 hover:text-zinc-100"
+            data-testid="export-kb-button"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export
+          </Button>
+          <Button
+            onClick={handleAdd}
+            className="bg-violet-600 hover:bg-violet-500"
+            data-testid="add-kb-button"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Add Entry
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}

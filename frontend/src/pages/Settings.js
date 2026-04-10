@@ -9,13 +9,17 @@ import {
   Save,
   Loader2,
   ToggleLeft,
-  MessageSquare
+  MessageSquare,
+  Bot,
+  CheckCircle,
+  XCircle
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Switch } from '../components/ui/switch';
 import { Textarea } from '../components/ui/textarea';
+import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -30,6 +34,8 @@ const Settings = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [testingAI, setTestingAI] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState(null);
 
   useEffect(() => {
     fetchSettings();
@@ -56,11 +62,46 @@ const Settings = () => {
         { withCredentials: true }
       );
       setSaved(true);
+      toast.success('Settings saved successfully');
       setTimeout(() => setSaved(false), 2000);
     } catch (error) {
       console.error('Error saving settings:', error);
+      toast.error('Failed to save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const testAIConnection = async () => {
+    setTestingAI(true);
+    setAiTestResult(null);
+    
+    try {
+      const { data } = await axios.post(
+        `${API_URL}/api/webhook/whatsapp`,
+        {
+          phone: '+1000000000',
+          name: 'AI Test',
+          message: 'What are your business hours?',
+          channel: 'whatsapp'
+        },
+        { withCredentials: true }
+      );
+      
+      setAiTestResult({
+        success: true,
+        response: data.response
+      });
+      toast.success('AI connection test successful');
+    } catch (error) {
+      console.error('AI test error:', error);
+      setAiTestResult({
+        success: false,
+        error: error.message
+      });
+      toast.error('AI connection test failed');
+    } finally {
+      setTestingAI(false);
     }
   };
 
@@ -234,6 +275,47 @@ const Settings = () => {
             <span className="text-xs badge-success px-2 py-0.5 rounded-full">Connected</span>
           </div>
         </div>
+
+        <div className="mt-4 flex items-center gap-3">
+          <Button
+            onClick={testAIConnection}
+            disabled={testingAI}
+            variant="outline"
+            size="sm"
+            className="border-violet-500/20 text-violet-400 hover:bg-violet-500/10"
+            data-testid="test-ai-button"
+          >
+            {testingAI ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Testing...
+              </>
+            ) : (
+              <>
+                <Bot className="w-4 h-4 mr-2" />
+                Test AI Connection
+              </>
+            )}
+          </Button>
+          
+          {aiTestResult && (
+            <div className={`flex items-center gap-2 text-sm ${aiTestResult.success ? 'text-emerald-400' : 'text-red-400'}`}>
+              {aiTestResult.success ? (
+                <CheckCircle className="w-4 h-4" />
+              ) : (
+                <XCircle className="w-4 h-4" />
+              )}
+              {aiTestResult.success ? 'AI responding correctly' : 'Connection failed'}
+            </div>
+          )}
+        </div>
+        
+        {aiTestResult?.success && (
+          <div className="mt-3 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 animate-fadeIn">
+            <p className="text-xs text-zinc-500 mb-1">AI Response Preview:</p>
+            <p className="text-sm text-zinc-300">{aiTestResult.response}</p>
+          </div>
+        )}
 
         <p className="text-xs text-zinc-600 mt-4">
           Note: WhatsApp, Instagram, and Google Calendar are running in mock mode. 

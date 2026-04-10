@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { Textarea } from '../components/ui/textarea';
+import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -327,8 +328,10 @@ const Appointments = () => {
         { withCredentials: true }
       );
       fetchAppointments();
+      toast.success('Appointment created successfully');
     } catch (error) {
       console.error('Error creating appointment:', error);
+      toast.error('Failed to create appointment');
     }
   };
 
@@ -336,8 +339,10 @@ const Appointments = () => {
     try {
       await axios.delete(`${API_URL}/api/appointments/${id}`, { withCredentials: true });
       fetchAppointments();
+      toast.success('Appointment cancelled');
     } catch (error) {
       console.error('Error cancelling appointment:', error);
+      toast.error('Failed to cancel appointment');
     }
   };
 
@@ -349,8 +354,10 @@ const Appointments = () => {
         { params: { status: 'completed' }, withCredentials: true }
       );
       fetchAppointments();
+      toast.success('Appointment marked as completed');
     } catch (error) {
       console.error('Error completing appointment:', error);
+      toast.error('Failed to complete appointment');
     }
   };
 

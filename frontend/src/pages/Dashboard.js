@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { format } from 'date-fns';
 import { 
   MessageSquare, 
   Calendar, 
@@ -13,9 +14,13 @@ import {
   ChevronRight,
   Users,
   AlertCircle,
-  Clock
+  Clock,
+  TrendingUp,
+  Zap,
+  Activity
 } from 'lucide-react';
 import { Switch } from '../components/ui/switch';
+import { ScrollArea } from '../components/ui/scroll-area';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -113,17 +118,29 @@ const DashboardPage = () => {
     active_conversations: 0
   });
   const [settings, setSettings] = useState({ auto_reply_enabled: true });
+  const [recentConversations, setRecentConversations] = useState([]);
+  const [upcomingAppointments, setUpcomingAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [statsRes, settingsRes] = await Promise.all([
+        const [statsRes, settingsRes, convsRes, aptsRes] = await Promise.all([
           axios.get(`${API_URL}/api/dashboard/stats`, { withCredentials: true }),
-          axios.get(`${API_URL}/api/settings`, { withCredentials: true })
+          axios.get(`${API_URL}/api/settings`, { withCredentials: true }),
+          axios.get(`${API_URL}/api/conversations`, { withCredentials: true }),
+          axios.get(`${API_URL}/api/appointments`, { withCredentials: true })
         ]);
         setStats(statsRes.data);
         setSettings(settingsRes.data);
+        setRecentConversations(convsRes.data.slice(0, 5));
+        // Filter upcoming appointments
+        const now = new Date();
+        const upcoming = aptsRes.data
+          .filter(apt => new Date(apt.scheduled_at) >= now && apt.status !== 'cancelled')
+          .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
+          .slice(0, 4);
+        setUpcomingAppointments(upcoming);
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
       } finally {
@@ -206,6 +223,97 @@ const DashboardPage = () => {
       </div>
 
       {/* Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Recent Conversations */}
+        <div className="bg-[#18181B] border border-zinc-800 rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-medium text-zinc-100 font-['Outfit']">Recent Conversations</h3>
+            <Link
+              to="#"
+              onClick={() => window.dispatchEvent(new CustomEvent('changeTab', { detail: 'conversations' }))}
+              className="text-xs text-violet-400 hover:text-violet-300"
+            >
+              View all
+            </Link>
+          </div>
+          <ScrollArea className="h-[220px]">
+            {recentConversations.length === 0 ? (
+              <p className="text-sm text-zinc-500 text-center py-8">No conversations yet</p>
+            ) : (
+              <div className="space-y-2">
+                {recentConversations.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className={`p-3 rounded-lg bg-zinc-900/50 hover:bg-zinc-900 transition-colors cursor-pointer ${conv.needs_handoff ? 'border-l-2 border-amber-500' : ''}`}
+                    onClick={() => window.dispatchEvent(new CustomEvent('changeTab', { detail: 'conversations' }))}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-zinc-200">{conv.customer_name}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${conv.channel === 'whatsapp' ? 'badge-whatsapp' : 'badge-instagram'}`}>
+                        {conv.channel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-1 truncate">{conv.last_message || 'No messages'}</p>
+                    {conv.needs_handoff && (
+                      <span className="inline-flex items-center gap-1 mt-2 text-xs text-amber-400">
+                        <AlertCircle className="w-3 h-3" />
+                        Needs attention
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+
+        {/* Upcoming Appointments */}
+        <div className="bg-[#18181B] border border-zinc-800 rounded-xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-medium text-zinc-100 font-['Outfit']">Upcoming Appointments</h3>
+            <Link
+              to="#"
+              onClick={() => window.dispatchEvent(new CustomEvent('changeTab', { detail: 'appointments' }))}
+              className="text-xs text-violet-400 hover:text-violet-300"
+            >
+              View all
+            </Link>
+          </div>
+          <ScrollArea className="h-[220px]">
+            {upcomingAppointments.length === 0 ? (
+              <p className="text-sm text-zinc-500 text-center py-8">No upcoming appointments</p>
+            ) : (
+              <div className="space-y-2">
+                {upcomingAppointments.map((apt) => (
+                  <div
+                    key={apt.id}
+                    className="p-3 rounded-lg bg-zinc-900/50 hover:bg-zinc-900 transition-colors cursor-pointer"
+                    onClick={() => window.dispatchEvent(new CustomEvent('changeTab', { detail: 'appointments' }))}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-zinc-200">{apt.customer_name}</span>
+                      <span className="text-xs badge-success px-2 py-0.5 rounded-full">{apt.status}</span>
+                    </div>
+                    <div className="flex items-center gap-3 mt-2 text-xs text-zinc-500">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3 h-3" />
+                        {format(new Date(apt.scheduled_at), 'MMM d')}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {format(new Date(apt.scheduled_at), 'h:mm a')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1">{apt.service}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+      </div>
+
+      {/* Quick Actions & System Status */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-[#18181B] border border-zinc-800 rounded-xl p-5">
           <h3 className="text-base font-medium text-zinc-100 mb-4 font-['Outfit']">Quick Actions</h3>
