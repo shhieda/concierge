@@ -272,7 +272,9 @@ const Settings = () => {
               </svg>
               <span className="text-sm text-zinc-300">Claude AI (Anthropic)</span>
             </div>
-            <span className="text-xs badge-success px-2 py-0.5 rounded-full">Connected</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full ${aiTestResult?.success ? 'badge-success' : aiTestResult?.success === false ? 'badge-error' : 'badge-warning'}`}>
+              {aiTestResult?.success ? 'Connected' : aiTestResult?.success === false ? 'Not Connected' : 'Not Tested'}
+            </span>
           </div>
         </div>
 
@@ -305,7 +307,7 @@ const Settings = () => {
               ) : (
                 <XCircle className="w-4 h-4" />
               )}
-              {aiTestResult.success ? 'AI responding correctly' : 'Connection failed'}
+              {aiTestResult.success ? 'AI responding correctly' : aiTestResult.error || 'Connection failed'}
             </div>
           )}
         </div>

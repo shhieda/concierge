@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Literal
 import uuid
 from datetime import datetime, timezone, timedelta
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+import anthropic
 
 # Configure logging
 logging.basicConfig(
@@ -579,7 +579,7 @@ async def process_incoming_message(msg: WebhookMessage):
     }
 
 async def generate_ai_response(user_message: str, conversation_id: str) -> dict:
-    """Generate AI response using Claude"""
+    """Generate AI response using Claude via standard Anthropic API"""
     try:
         # Get knowledge base
         kb_items = await db.knowledge_base.find({}, {"_id": 0}).to_list(100)
@@ -621,14 +621,27 @@ Guidelines:
 Recent conversation:
 {history}"""
 
-        chat = LlmChat(
-            api_key=os.environ.get("EMERGENT_LLM_KEY"),
-            session_id=conversation_id,
-            system_message=system_message
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        # Use standard Anthropic API
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            logger.error("ANTHROPIC_API_KEY not set")
+            return {
+                "response": "AI service is not configured. A team member will assist you shortly.",
+                "needs_handoff": True
+            }
         
-        user_msg = UserMessage(text=user_message)
-        response = await chat.send_message(user_msg)
+        client = anthropic.Anthropic(api_key=api_key)
+        
+        message = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=1024,
+            system=system_message,
+            messages=[
+                {"role": "user", "content": user_message}
+            ]
+        )
+        
+        response = message.content[0].text
         
         needs_handoff = "[HANDOFF_NEEDED]" in response
         clean_response = response.replace("[HANDOFF_NEEDED]", "").strip()
@@ -716,14 +729,21 @@ async def send_reminder(apt_id: str, reminder_type: str, user: dict = Depends(ge
 async def test_ai_connection(user: dict = Depends(get_current_user)):
     """Test the AI connection with a simple query"""
     try:
-        chat = LlmChat(
-            api_key=os.environ.get("EMERGENT_LLM_KEY"),
-            session_id="ai-test-" + str(uuid.uuid4()),
-            system_message="You are a helpful assistant. Respond briefly."
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            return {"success": False, "error": "ANTHROPIC_API_KEY not configured"}
         
-        user_msg = UserMessage(text="Say 'AI connection successful!' and nothing else.")
-        response = await chat.send_message(user_msg)
+        client = anthropic.Anthropic(api_key=api_key)
+        
+        message = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=100,
+            messages=[
+                {"role": "user", "content": "Say 'AI connection successful!' and nothing else."}
+            ]
+        )
+        
+        response = message.content[0].text
         
         return {"success": True, "response": response}
     except Exception as e:
