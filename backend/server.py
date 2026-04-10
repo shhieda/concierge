@@ -46,11 +46,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 # JWT Token Management
 def create_access_token(user_id: str, email: str) -> str:
-    payload = {"sub": user_id, "email": email, "exp": datetime.now(timezone.utc) + timedelta(minutes=15), "type": "access"}
+    payload = {"sub": user_id, "email": email, "exp": datetime.now(timezone.utc) + timedelta(hours=24), "type": "access"}
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 def create_refresh_token(user_id: str) -> str:
-    payload = {"sub": user_id, "exp": datetime.now(timezone.utc) + timedelta(days=7), "type": "refresh"}
+    payload = {"sub": user_id, "exp": datetime.now(timezone.utc) + timedelta(days=30), "type": "refresh"}
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 # Auth Helper
@@ -600,6 +600,12 @@ Phone: {settings.get('business_phone', 'Contact us')}
         messages = await db.messages.find({"conversation_id": conversation_id}, {"_id": 0}).to_list(10)
         history = "\n".join([f"{'Customer' if m['sender'] == 'user' else 'Assistant'}: {m['content']}" for m in messages[-6:]])
         
+        # Get conversation info for booking
+        conversation = await db.conversations.find_one({"id": conversation_id}, {"_id": 0})
+        customer_name = conversation.get("customer_name", "Customer") if conversation else "Customer"
+        customer_phone = conversation.get("customer_phone", "") if conversation else ""
+        channel = conversation.get("channel", "whatsapp") if conversation else "whatsapp"
+        
         system_prompt = f"""You are a helpful business concierge assistant. You help customers with:
 1. Answering questions about the business (hours, location, services, pricing)
 2. Booking appointments
@@ -611,11 +617,26 @@ Business Information:
 Knowledge Base (FAQ):
 {kb_context}
 
+BOOKING INSTRUCTIONS:
+When a customer wants to book an appointment and provides ALL required info (service type, date, time), you MUST include a booking command in your response using this EXACT format on a separate line:
+[BOOK: service="Service Name", date="YYYY-MM-DD", time="HH:MM"]
+
+Example: If customer says "I want to book a consultation for tomorrow at 2pm" and today is 2026-04-10:
+[BOOK: service="Consultation", date="2026-04-11", time="14:00"]
+
+If customer hasn't provided all info, ask for:
+- What service they want
+- Preferred date
+- Preferred time
+
+Current date: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
+Customer name: {customer_name}
+
 Guidelines:
 - Be friendly and professional
 - If you can answer from the knowledge base or business info, do so
-- For appointment booking, ask for: name, preferred date/time, and service needed
-- If you cannot confidently answer a question, respond with "[HANDOFF_NEEDED]" at the start of your message followed by a polite message asking the customer to wait for a human agent
+- For appointment booking, collect: service type, date, and time, then include the [BOOK:...] command
+- If you cannot confidently answer a question, respond with "[HANDOFF_NEEDED]" at the start of your message
 - Keep responses concise and helpful
 
 Recent conversation:
@@ -643,6 +664,41 @@ Recent conversation:
         )
         
         response_text = chat_completion.choices[0].message.content
+        
+        # Check for booking command
+        import re
+        booking_match = re.search(r'\[BOOK:\s*service="([^"]+)",\s*date="(\d{4}-\d{2}-\d{2})",\s*time="(\d{2}:\d{2})"\]', response_text)
+        
+        if booking_match and customer_phone:
+            service = booking_match.group(1)
+            date_str = booking_match.group(2)
+            time_str = booking_match.group(3)
+            
+            try:
+                # Create the appointment
+                scheduled_dt = datetime.fromisoformat(f"{date_str}T{time_str}:00")
+                apt_doc = {
+                    "id": str(uuid.uuid4()),
+                    "customer_name": customer_name,
+                    "customer_phone": customer_phone,
+                    "customer_email": None,
+                    "channel": channel,
+                    "service": service,
+                    "scheduled_at": scheduled_dt.isoformat(),
+                    "status": "confirmed",
+                    "notes": "Booked via AI assistant",
+                    "reminder_24h_sent": False,
+                    "reminder_1h_sent": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.appointments.insert_one(apt_doc)
+                logger.info(f"Auto-booked appointment for {customer_name}: {service} on {date_str} at {time_str}")
+                
+                # Remove the booking command from response
+                response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text).strip()
+                
+            except Exception as e:
+                logger.error(f"Failed to auto-book appointment: {e}")
         
         needs_handoff = "[HANDOFF_NEEDED]" in response_text
         clean_response = response_text.replace("[HANDOFF_NEEDED]", "").strip()
