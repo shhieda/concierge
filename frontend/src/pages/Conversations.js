@@ -227,6 +227,7 @@ const Conversations = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [showSimulator, setShowSimulator] = useState(false);
+  const [filterHandoff, setFilterHandoff] = useState('all');
   const [simulatorData, setSimulatorData] = useState({
     phone: '+1555000' + Math.floor(Math.random() * 1000),
     name: 'Test Customer',
@@ -337,10 +338,19 @@ const Conversations = () => {
     }
   };
 
-  const filteredConversations = conversations.filter(conv =>
-    conv.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    conv.customer_phone.includes(searchQuery)
-  );
+  const filteredConversations = conversations.filter(conv => {
+    const matchesSearch = conv.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      conv.customer_phone.includes(searchQuery);
+    
+    if (filterHandoff === 'handoff') {
+      return matchesSearch && conv.needs_handoff;
+    } else if (filterHandoff === 'active') {
+      return matchesSearch && !conv.needs_handoff && conv.status === 'active';
+    }
+    return matchesSearch;
+  });
+
+  const handoffCount = conversations.filter(c => c.needs_handoff).length;
 
   if (loading) {
     return (
@@ -370,7 +380,7 @@ const Conversations = () => {
       <div className="flex h-[calc(100%-5rem)] border border-zinc-800 rounded-xl overflow-hidden">
         {/* Conversation List */}
         <div className="w-80 border-r border-zinc-800 flex flex-col bg-[#18181B]">
-          <div className="p-3 border-b border-zinc-800">
+          <div className="p-3 border-b border-zinc-800 space-y-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <Input
@@ -380,6 +390,36 @@ const Conversations = () => {
                 className="pl-10 bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
                 data-testid="conversation-search"
               />
+            </div>
+            <div className="flex gap-1">
+              <Button
+                variant={filterHandoff === 'all' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setFilterHandoff('all')}
+                className={filterHandoff === 'all' ? 'bg-violet-600 hover:bg-violet-500 text-white' : 'text-zinc-400 hover:text-zinc-100'}
+                data-testid="filter-all"
+              >
+                All
+              </Button>
+              <Button
+                variant={filterHandoff === 'handoff' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setFilterHandoff('handoff')}
+                className={filterHandoff === 'handoff' ? 'bg-amber-600 hover:bg-amber-500 text-white' : 'text-zinc-400 hover:text-zinc-100'}
+                data-testid="filter-handoff"
+              >
+                <AlertCircle className="w-3 h-3 mr-1" />
+                Handoff {handoffCount > 0 && `(${handoffCount})`}
+              </Button>
+              <Button
+                variant={filterHandoff === 'active' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setFilterHandoff('active')}
+                className={filterHandoff === 'active' ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'text-zinc-400 hover:text-zinc-100'}
+                data-testid="filter-active"
+              >
+                Active
+              </Button>
             </div>
           </div>
           <ScrollArea className="flex-1">
