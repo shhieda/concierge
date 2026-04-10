@@ -606,6 +606,22 @@ Phone: {settings.get('business_phone', 'Contact us')}
         customer_phone = conversation.get("customer_phone", "") if conversation else ""
         channel = conversation.get("channel", "whatsapp") if conversation else "whatsapp"
         
+        # Get existing appointments to check availability
+        existing_appointments = await db.appointments.find(
+            {"status": {"$ne": "cancelled"}},
+            {"_id": 0, "scheduled_at": 1, "service": 1, "customer_name": 1}
+        ).to_list(100)
+        
+        booked_slots = []
+        for apt in existing_appointments:
+            try:
+                apt_dt = datetime.fromisoformat(apt['scheduled_at'].replace('Z', '+00:00'))
+                booked_slots.append(f"- {apt_dt.strftime('%Y-%m-%d')} at {apt_dt.strftime('%H:%M')} ({apt.get('service', 'Service')})")
+            except:
+                pass
+        
+        booked_slots_text = "\n".join(booked_slots) if booked_slots else "No appointments booked yet."
+        
         system_prompt = f"""You are a helpful business concierge assistant that can book appointments automatically.
 
 Business Information:
@@ -614,9 +630,40 @@ Business Information:
 Knowledge Base (FAQ):
 {kb_context}
 
-CRITICAL BOOKING RULE:
-When a customer wants to book an appointment and mentions a service, date, and time, you MUST ALWAYS include this exact command at the END of your response:
-[BOOK: service="SERVICE_NAME", date="YYYY-MM-DD", time="HH:MM"]
+ALREADY BOOKED APPOINTMENTS (NOT AVAILABLE):
+{booked_slots_text}
+
+CRITICAL BOOKING RULES:
+1. NEVER book an appointment at a time that is already booked (see list above)
+2. If the requested time is taken, suggest the nearest available time (1 hour before or after)
+3. When booking is possible, include this exact command at the END of your response:
+   [BOOK: service="SERVICE_NAME", date="YYYY-MM-DD", time="HH:MM"]
+
+Examples:
+- Customer: "I want a consultation tomorrow at 2pm" (today is 2026-04-10, and 14:00 is FREE)
+  Your response must end with: [BOOK: service="Consultation", date="2026-04-11", time="14:00"]
+
+- Customer: "Book me for April 20 at 3pm" (but 15:00 is ALREADY BOOKED)
+  Response: "I'm sorry, but 3pm on April 20 is already booked. Would you like 2pm or 4pm instead?"
+  (DO NOT include [BOOK:...] until customer confirms new time)
+
+Available services: Consultation, Standard Service, Premium Package, Follow-up
+Business hours: 9:00 to 18:00 (don't book outside these hours)
+
+Current date: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
+Current year: 2026
+Customer name: {customer_name}
+
+Rules:
+1. Check the ALREADY BOOKED list before booking - NEVER double-book
+2. If time is taken, suggest alternatives
+3. If service not specified, default to "Consultation"
+4. Convert time to 24h format (2pm = 14:00, 3pm = 15:00)
+5. Be friendly and confirm the booking details
+6. If you cannot answer, start with [HANDOFF_NEEDED]
+
+Recent conversation:
+{history}"""
 
 Examples:
 - Customer: "I want a consultation tomorrow at 2pm" (today is 2026-04-10)
@@ -680,25 +727,44 @@ Recent conversation:
             try:
                 # Create the appointment
                 scheduled_dt = datetime.fromisoformat(f"{date_str}T{time_str}:00")
-                apt_doc = {
-                    "id": str(uuid.uuid4()),
-                    "customer_name": customer_name,
-                    "customer_phone": customer_phone,
-                    "customer_email": None,
-                    "channel": channel,
-                    "service": service,
-                    "scheduled_at": scheduled_dt.isoformat(),
-                    "status": "confirmed",
-                    "notes": "Booked via AI assistant",
-                    "reminder_24h_sent": False,
-                    "reminder_1h_sent": False,
-                    "created_at": datetime.now(timezone.utc).isoformat()
-                }
-                await db.appointments.insert_one(apt_doc)
-                logger.info(f"✅ Auto-booked appointment for {customer_name}: {service} on {date_str} at {time_str}")
                 
-                # Remove the booking command from response
-                response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text, flags=re.IGNORECASE).strip()
+                # Double-check availability before booking
+                start_of_slot = scheduled_dt - timedelta(minutes=30)
+                end_of_slot = scheduled_dt + timedelta(minutes=30)
+                
+                existing = await db.appointments.find_one({
+                    "scheduled_at": {
+                        "$gte": start_of_slot.isoformat(),
+                        "$lte": end_of_slot.isoformat()
+                    },
+                    "status": {"$ne": "cancelled"}
+                })
+                
+                if existing:
+                    logger.warning(f"⚠️ Slot conflict detected for {date_str} at {time_str} - not booking")
+                    # Remove the booking command but add conflict note
+                    response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text, flags=re.IGNORECASE).strip()
+                    response_text += "\n\n(Note: This time slot appears to be already booked. Please choose a different time.)"
+                else:
+                    apt_doc = {
+                        "id": str(uuid.uuid4()),
+                        "customer_name": customer_name,
+                        "customer_phone": customer_phone,
+                        "customer_email": None,
+                        "channel": channel,
+                        "service": service,
+                        "scheduled_at": scheduled_dt.isoformat(),
+                        "status": "confirmed",
+                        "notes": "Booked via AI assistant",
+                        "reminder_24h_sent": False,
+                        "reminder_1h_sent": False,
+                        "created_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.appointments.insert_one(apt_doc)
+                    logger.info(f"✅ Auto-booked appointment for {customer_name}: {service} on {date_str} at {time_str}")
+                    
+                    # Remove the booking command from response
+                    response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text, flags=re.IGNORECASE).strip()
                 
             except Exception as e:
                 logger.error(f"Failed to auto-book appointment: {e}")
