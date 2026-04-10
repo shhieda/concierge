@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Literal
 import uuid
 from datetime import datetime, timezone, timedelta
-import anthropic
+import google.generativeai as genai
 
 # Configure logging
 logging.basicConfig(
@@ -579,7 +579,7 @@ async def process_incoming_message(msg: WebhookMessage):
     }
 
 async def generate_ai_response(user_message: str, conversation_id: str) -> dict:
-    """Generate AI response using Claude via standard Anthropic API"""
+    """Generate AI response using Google Gemini"""
     try:
         # Get knowledge base
         kb_items = await db.knowledge_base.find({}, {"_id": 0}).to_list(100)
@@ -600,7 +600,7 @@ Phone: {settings.get('business_phone', 'Contact us')}
         messages = await db.messages.find({"conversation_id": conversation_id}, {"_id": 0}).to_list(10)
         history = "\n".join([f"{'Customer' if m['sender'] == 'user' else 'Assistant'}: {m['content']}" for m in messages[-6:]])
         
-        system_message = f"""You are a helpful business concierge assistant. You help customers with:
+        system_prompt = f"""You are a helpful business concierge assistant. You help customers with:
 1. Answering questions about the business (hours, location, services, pricing)
 2. Booking appointments
 3. General inquiries
@@ -621,30 +621,26 @@ Guidelines:
 Recent conversation:
 {history}"""
 
-        # Use standard Anthropic API
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        # Use Google Gemini API
+        api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
-            logger.error("ANTHROPIC_API_KEY not set")
+            logger.error("GEMINI_API_KEY not set")
             return {
                 "response": "AI service is not configured. A team member will assist you shortly.",
                 "needs_handoff": True
             }
         
-        client = anthropic.Anthropic(api_key=api_key)
-        
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=1024,
-            system=system_message,
-            messages=[
-                {"role": "user", "content": user_message}
-            ]
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel(
+            model_name="gemini-1.5-flash",
+            system_instruction=system_prompt
         )
         
-        response = message.content[0].text
+        response = model.generate_content(user_message)
+        response_text = response.text
         
-        needs_handoff = "[HANDOFF_NEEDED]" in response
-        clean_response = response.replace("[HANDOFF_NEEDED]", "").strip()
+        needs_handoff = "[HANDOFF_NEEDED]" in response_text
+        clean_response = response_text.replace("[HANDOFF_NEEDED]", "").strip()
         
         return {"response": clean_response, "needs_handoff": needs_handoff}
         
@@ -729,23 +725,16 @@ async def send_reminder(apt_id: str, reminder_type: str, user: dict = Depends(ge
 async def test_ai_connection(user: dict = Depends(get_current_user)):
     """Test the AI connection with a simple query"""
     try:
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
-            return {"success": False, "error": "ANTHROPIC_API_KEY not configured"}
+            return {"success": False, "error": "GEMINI_API_KEY not configured"}
         
-        client = anthropic.Anthropic(api_key=api_key)
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel(model_name="gemini-1.5-flash")
         
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=100,
-            messages=[
-                {"role": "user", "content": "Say 'AI connection successful!' and nothing else."}
-            ]
-        )
+        response = model.generate_content("Say 'AI connection successful!' and nothing else.")
         
-        response = message.content[0].text
-        
-        return {"success": True, "response": response}
+        return {"success": True, "response": response.text}
     except Exception as e:
         logger.error(f"AI test error: {e}")
         return {"success": False, "error": str(e)}
