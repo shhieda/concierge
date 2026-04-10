@@ -971,11 +971,11 @@ async def write_test_credentials():
 # Include the router
 app.include_router(api_router)
 
-# CORS
+# CORS - must allow multiple origins for cookies to work
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=[os.environ.get('FRONTEND_URL', 'http://localhost:3000')],
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )

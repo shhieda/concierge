@@ -17,10 +17,12 @@ import {
   Clock,
   TrendingUp,
   Zap,
-  Activity
+  Activity,
+  Play
 } from 'lucide-react';
 import { Switch } from '../components/ui/switch';
 import { ScrollArea } from '../components/ui/scroll-area';
+import { Button } from '../components/ui/button';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -76,6 +78,16 @@ const Sidebar = ({ activeTab, onTabChange }) => {
             </button>
           );
         })}
+        
+        {/* Client Mode Button */}
+        <button
+          onClick={() => navigate('/client')}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors mt-4 border border-emerald-500/20"
+          data-testid="nav-client-mode"
+        >
+          <Play className="w-4 h-4" />
+          Client Mode
+        </button>
       </nav>
 
       {/* Logout */}

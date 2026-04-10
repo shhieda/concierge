@@ -9,6 +9,7 @@ import { Toaster } from "./components/ui/sonner";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import ClientMode from "./pages/ClientMode";
 
 // Loading component
 const LoadingFallback = () => (
@@ -78,6 +79,12 @@ function AppRoutes() {
             </Suspense>
           </ProtectedRoute>
         } 
+      />
+      
+      {/* Client Mode - public route for testing */}
+      <Route 
+        path="/client" 
+        element={<ClientMode />} 
       />
       
       {/* Redirect root to dashboard or login */}
