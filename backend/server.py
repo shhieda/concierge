@@ -632,7 +632,7 @@ Recent conversation:
         
         genai.configure(api_key=api_key)
         model = genai.GenerativeModel(
-            model_name="gemini-1.5-flash",
+            model_name="gemini-2.0-flash",
             system_instruction=system_prompt
         )
         
@@ -730,7 +730,7 @@ async def test_ai_connection(user: dict = Depends(get_current_user)):
             return {"success": False, "error": "GEMINI_API_KEY not configured"}
         
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(model_name="gemini-1.5-flash")
+        model = genai.GenerativeModel(model_name="gemini-2.0-flash")
         
         response = model.generate_content("Say 'AI connection successful!' and nothing else.")
         
