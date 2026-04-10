@@ -1,0 +1,116 @@
+{
+  "theme_and_archetype": {
+    "domain": "AI Assistant / Dashboard",
+    "theme": "dark",
+    "archetype": "Swiss & High-Contrast (Archetype 4) adapted with Purple Accent",
+    "vibe": "Professional, minimalist, efficient, highly legible, tech-forward.",
+    "rationale": "The user requested a dark theme with a clean, minimal design and a purple accent. Archetype 4 (Swiss & High-Contrast) provides the authority and clarity needed for a dashboard, while the dark theme and purple accent bring in a touch of luxury and modernity without feeling overwhelmingly neon or chaotic."
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Outfit",
+      "body": "Inter",
+      "import_instructions": "Add Google Fonts import for 'Outfit' and 'Inter' to the main stylesheet or index.html"
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl font-medium tracking-tight text-zinc-50",
+      "h2": "text-2xl sm:text-3xl font-medium tracking-tight text-zinc-50",
+      "h3": "text-xl font-medium tracking-tight text-zinc-100",
+      "h4": "text-base font-medium tracking-tight text-zinc-200",
+      "body": "text-sm text-zinc-400 leading-relaxed",
+      "small": "text-xs text-zinc-500 uppercase tracking-[0.2em]"
+    },
+    "rules": [
+      "Headlines > 32px MUST use tracking-tight.",
+      "Overlines/Labels MUST be Uppercase + Tiny + Wide Spacing (tracking-[0.2em]).",
+      "Never use Inter for headings."
+    ]
+  },
+  "color_palette": {
+    "background": {
+      "app": "bg-[#09090B]",
+      "surface": "bg-[#18181B]",
+      "surface_hover": "hover:bg-[#27272A]",
+      "glass": "bg-[#18181B]/70 backdrop-blur-xl"
+    },
+    "border": {
+      "default": "border-zinc-800",
+      "subtle": "border-zinc-800/50",
+      "focus": "focus:border-violet-500"
+    },
+    "text": {
+      "primary": "text-zinc-50",
+      "secondary": "text-zinc-400",
+      "muted": "text-zinc-500",
+      "accent": "text-violet-400"
+    },
+    "accent": {
+      "primary": "bg-violet-600 hover:bg-violet-500 text-white",
+      "secondary": "bg-violet-500/10 text-violet-400",
+      "ring": "focus:ring-violet-500/20"
+    },
+    "status": {
+      "success": "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
+      "warning": "bg-amber-500/10 text-amber-400 border border-amber-500/20",
+      "error": "bg-red-500/10 text-red-400 border border-red-500/20",
+      "whatsapp": "bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/20",
+      "instagram": "bg-[#E1306C]/10 text-[#E1306C] border border-[#E1306C]/20"
+    }
+  },
+  "spacing_and_layout": {
+    "grid": "Use Mode B: 'Control Room' Grid. Base Grid: grid-cols-1 lg:grid-cols-4. Tight gaps: gap-4 or gap-6.",
+    "spacing_scale": "Use p-4, p-6, p-8. Containers with borders MUST have p-6 internal padding.",
+    "alignment": "Mobile-first. Use optical alignment. Direct children in grids.",
+    "container_corners": "rounded-lg or rounded-xl (subtle roundness). Avoid pill shapes for cards."
+  },
+  "components": {
+    "card": "Flat background (bg-zinc-900), 1px subtle border (border-zinc-800), no drop shadow. Hover: border-zinc-700.",
+    "button": "Solid violet-600 for primary. Ghost or Outline for secondary. Always use specific transitions. rounded-md.",
+    "input": "bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500.",
+    "sidebar": "Fixed, w-64, border-r border-zinc-800, bg-[#09090B].",
+    "table_list": "Dense spacing (py-2 px-3), hover:bg-zinc-900/50, bottom border border-zinc-800/50.",
+    "badge": "rounded-full px-2 py-0.5 text-xs font-medium.",
+    "tracing_beam": "For the active conversation item in the list, use a left border accent: border-l-2 border-violet-500 bg-zinc-900/50."
+  },
+  "media_assets": {
+    "images": [
+      {
+        "category": "user_avatar",
+        "url": "https://images.unsplash.com/photo-1576558656222-ba66febe3dec?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzN8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBwb3J0cmFpdCUyMGhlYWRzaG90fGVufDB8fHx8MTc3NTgzMTI5Mnww&ixlib=rb-4.1.0&q=85",
+        "description": "Professional headshot for the admin user profile"
+      },
+      {
+        "category": "customer_avatar_1",
+        "url": "https://images.unsplash.com/photo-1762522926157-bcc04bf0b10a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzN8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBwb3J0cmFpdCUyMGhlYWRzaG90fGVufDB8fHx8MTc3NTgzMTI5Mnww&ixlib=rb-4.1.0&q=85",
+        "description": "Customer avatar 1"
+      },
+      {
+        "category": "customer_avatar_2",
+        "url": "https://images.unsplash.com/photo-1769636929388-99eff95d3bf1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzN8MHwxfHNlYXJjaHwyfHxwcm9mZXNzaW9uYWwlMjBwb3J0cmFpdCUyMGhlYWRzaG90fGVufDB8fHx8MTc3NTgzMTI5Mnww&ixlib=rb-4.1.0&q=85",
+        "description": "Customer avatar 2"
+      }
+    ],
+    "icons_library": "lucide-react"
+  },
+  "interactions_and_motion": {
+    "hover_states": "ALWAYS explicitly set text color on hover. e.g., hover:text-zinc-50.",
+    "transitions": "Use specific properties: transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease.",
+    "active_state": "Scale down slightly: active:scale-95 for buttons.",
+    "accessibility": "Focus states must be visible. Use focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#09090B]."
+  },
+  "instructions_to_main_agent": [
+    "You are implementing 'Concierge AI', a dashboard for managing WhatsApp/Instagram AI conversations.",
+    "Strictly adhere to the dark theme colors provided. DO NOT introduce random shades of gray or other colors. Use zinc instead of slate or gray.",
+    "Use lucide-react (already installed) for sidebar and actions.",
+    "Implement Shadcn UI components for Tables, Dialogs, Select, Tabs, Calendar, Switch.",
+    "DO NOT use generic card components everywhere. Use flat, rectangular layouts with subtle borders.",
+    "The layout should consist of a Sidebar (left) and Main Content area.",
+    "For the 'Conversations' view, implement a 2-column layout (List of chats on the left, active chat window on the right).",
+    "Use the 'tracing_beam' border accent for the active chat in the list.",
+    "Include 'data-testid' on all interactive elements (buttons, inputs, chat items).",
+    "Ensure 'Outfit' font is applied to headings and 'Inter' to body text. If using Tailwind, configure the theme font family.",
+    "Provide a toggle for 'Auto-reply' using a Switch component in the Settings or top bar.",
+    "Use the provided image URLs for avatars. Do not use placeholder services.",
+    "In the chat view, distinguish between AI responses and Human handoff notes."
+  ]
+}
