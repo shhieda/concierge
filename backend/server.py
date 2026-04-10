@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Literal
 import uuid
 from datetime import datetime, timezone, timedelta
-import google.generativeai as genai
+from groq import Groq
 
 # Configure logging
 logging.basicConfig(
@@ -579,7 +579,7 @@ async def process_incoming_message(msg: WebhookMessage):
     }
 
 async def generate_ai_response(user_message: str, conversation_id: str) -> dict:
-    """Generate AI response using Google Gemini"""
+    """Generate AI response using Groq"""
     try:
         # Get knowledge base
         kb_items = await db.knowledge_base.find({}, {"_id": 0}).to_list(100)
@@ -621,23 +621,28 @@ Guidelines:
 Recent conversation:
 {history}"""
 
-        # Use Google Gemini API
-        api_key = os.environ.get("GEMINI_API_KEY")
+        # Use Groq API
+        api_key = os.environ.get("GROQ_API_KEY")
         if not api_key:
-            logger.error("GEMINI_API_KEY not set")
+            logger.error("GROQ_API_KEY not set")
             return {
                 "response": "AI service is not configured. A team member will assist you shortly.",
                 "needs_handoff": True
             }
         
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(
-            model_name="gemini-2.0-flash",
-            system_instruction=system_prompt
+        client = Groq(api_key=api_key)
+        
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message}
+            ],
+            model="llama-3.3-70b-versatile",
+            max_tokens=1024,
+            temperature=0.7
         )
         
-        response = model.generate_content(user_message)
-        response_text = response.text
+        response_text = chat_completion.choices[0].message.content
         
         needs_handoff = "[HANDOFF_NEEDED]" in response_text
         clean_response = response_text.replace("[HANDOFF_NEEDED]", "").strip()
@@ -725,16 +730,23 @@ async def send_reminder(apt_id: str, reminder_type: str, user: dict = Depends(ge
 async def test_ai_connection(user: dict = Depends(get_current_user)):
     """Test the AI connection with a simple query"""
     try:
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = os.environ.get("GROQ_API_KEY")
         if not api_key:
-            return {"success": False, "error": "GEMINI_API_KEY not configured"}
+            return {"success": False, "error": "GROQ_API_KEY not configured"}
         
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(model_name="gemini-2.0-flash")
+        client = Groq(api_key=api_key)
         
-        response = model.generate_content("Say 'AI connection successful!' and nothing else.")
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {"role": "user", "content": "Say 'AI connection successful!' and nothing else."}
+            ],
+            model="llama-3.3-70b-versatile",
+            max_tokens=50
+        )
         
-        return {"success": True, "response": response.text}
+        response = chat_completion.choices[0].message.content
+        
+        return {"success": True, "response": response}
     except Exception as e:
         logger.error(f"AI test error: {e}")
         return {"success": False, "error": str(e)}

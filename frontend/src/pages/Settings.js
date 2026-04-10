@@ -267,10 +267,10 @@ const Settings = () => {
           
           <div className="flex items-center justify-between py-2">
             <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+              <svg className="w-4 h-4 text-orange-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M13 3L4 14h7l-2 7 9-11h-7l2-7z"/>
               </svg>
-              <span className="text-sm text-zinc-300">Google Gemini AI</span>
+              <span className="text-sm text-zinc-300">Groq AI (Llama 3.3)</span>
             </div>
             <span className={`text-xs px-2 py-0.5 rounded-full ${aiTestResult?.success ? 'badge-success' : aiTestResult?.success === false ? 'badge-error' : 'badge-warning'}`}>
               {aiTestResult?.success ? 'Connected' : aiTestResult?.success === false ? 'Not Connected' : 'Not Tested'}
