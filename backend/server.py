@@ -606,10 +606,7 @@ Phone: {settings.get('business_phone', 'Contact us')}
         customer_phone = conversation.get("customer_phone", "") if conversation else ""
         channel = conversation.get("channel", "whatsapp") if conversation else "whatsapp"
         
-        system_prompt = f"""You are a helpful business concierge assistant. You help customers with:
-1. Answering questions about the business (hours, location, services, pricing)
-2. Booking appointments
-3. General inquiries
+        system_prompt = f"""You are a helpful business concierge assistant that can book appointments automatically.
 
 Business Information:
 {business_info}
@@ -617,27 +614,32 @@ Business Information:
 Knowledge Base (FAQ):
 {kb_context}
 
-BOOKING INSTRUCTIONS:
-When a customer wants to book an appointment and provides ALL required info (service type, date, time), you MUST include a booking command in your response using this EXACT format on a separate line:
-[BOOK: service="Service Name", date="YYYY-MM-DD", time="HH:MM"]
+CRITICAL BOOKING RULE:
+When a customer wants to book an appointment and mentions a service, date, and time, you MUST ALWAYS include this exact command at the END of your response:
+[BOOK: service="SERVICE_NAME", date="YYYY-MM-DD", time="HH:MM"]
 
-Example: If customer says "I want to book a consultation for tomorrow at 2pm" and today is 2026-04-10:
-[BOOK: service="Consultation", date="2026-04-11", time="14:00"]
+Examples:
+- Customer: "I want a consultation tomorrow at 2pm" (today is 2026-04-10)
+  Your response must end with: [BOOK: service="Consultation", date="2026-04-11", time="14:00"]
 
-If customer hasn't provided all info, ask for:
-- What service they want
-- Preferred date
-- Preferred time
+- Customer: "Book me for April 20 at 3pm"  
+  Your response must end with: [BOOK: service="Consultation", date="2026-04-20", time="15:00"]
+
+- Customer: "Quero marcar para dia 15 às 10h"
+  Your response must end with: [BOOK: service="Consultation", date="2026-04-15", time="10:00"]
+
+Available services: Consultation, Standard Service, Premium Package, Follow-up
 
 Current date: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
+Current year: 2026
 Customer name: {customer_name}
 
-Guidelines:
-- Be friendly and professional
-- If you can answer from the knowledge base or business info, do so
-- For appointment booking, collect: service type, date, and time, then include the [BOOK:...] command
-- If you cannot confidently answer a question, respond with "[HANDOFF_NEEDED]" at the start of your message
-- Keep responses concise and helpful
+Rules:
+1. ALWAYS include [BOOK:...] when customer provides date and time for booking
+2. If service not specified, default to "Consultation"
+3. Convert time to 24h format (2pm = 14:00, 3pm = 15:00)
+4. Be friendly and confirm the booking details
+5. If you cannot answer, start with [HANDOFF_NEEDED]
 
 Recent conversation:
 {history}"""
@@ -660,14 +662,15 @@ Recent conversation:
             ],
             model="llama-3.3-70b-versatile",
             max_tokens=1024,
-            temperature=0.7
+            temperature=0.5
         )
         
         response_text = chat_completion.choices[0].message.content
+        logger.info(f"AI Response: {response_text}")
         
-        # Check for booking command
+        # Check for booking command - more flexible regex
         import re
-        booking_match = re.search(r'\[BOOK:\s*service="([^"]+)",\s*date="(\d{4}-\d{2}-\d{2})",\s*time="(\d{2}:\d{2})"\]', response_text)
+        booking_match = re.search(r'\[BOOK:\s*service="([^"]+)",\s*date="(\d{4}-\d{2}-\d{2})",\s*time="(\d{2}:\d{2})"\]', response_text, re.IGNORECASE)
         
         if booking_match and customer_phone:
             service = booking_match.group(1)
@@ -692,13 +695,15 @@ Recent conversation:
                     "created_at": datetime.now(timezone.utc).isoformat()
                 }
                 await db.appointments.insert_one(apt_doc)
-                logger.info(f"Auto-booked appointment for {customer_name}: {service} on {date_str} at {time_str}")
+                logger.info(f"✅ Auto-booked appointment for {customer_name}: {service} on {date_str} at {time_str}")
                 
                 # Remove the booking command from response
-                response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text).strip()
+                response_text = re.sub(r'\[BOOK:[^\]]+\]', '', response_text, flags=re.IGNORECASE).strip()
                 
             except Exception as e:
                 logger.error(f"Failed to auto-book appointment: {e}")
+        else:
+            logger.info(f"No booking command found in response")
         
         needs_handoff = "[HANDOFF_NEEDED]" in response_text
         clean_response = response_text.replace("[HANDOFF_NEEDED]", "").strip()
